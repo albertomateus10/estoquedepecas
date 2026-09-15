@@ -682,9 +682,10 @@ function renderCharts(rows) {
         statsByGroup[g].custo += ((+r.Quantidade || 0) * (+r.PrecoCusto || 0));
 
         const l = r.Loja || 'Não informada';
-        if (!statsByLoja[l]) statsByLoja[l] = { qtd: 0, custo: 0 };
+        if (!statsByLoja[l]) statsByLoja[l] = { qtd: 0, custo: 0, itens: 0 };
         statsByLoja[l].qtd += (+r.Quantidade || 0);
         statsByLoja[l].custo += ((+r.Quantidade || 0) * (+r.PrecoCusto || 0));
+        statsByLoja[l].itens += 1;
     });
 
     const groupsSorted = Object.entries(statsByGroup).sort((a, b) => b[1].qtd - a[1].qtd);
@@ -735,9 +736,11 @@ function renderCharts(rows) {
         }
     });
 
-    // 2. Investimento por Empresa (Custo Total)
+    // 2. Investimento por Empresa (Custo Total e Quantidade de Itens)
     const lojasSorted = Object.entries(statsByLoja).sort((a, b) => b[1].custo - a[1].custo);
     const totalCustoLojas = Object.values(statsByLoja).reduce((acc, curr) => acc + curr.custo, 0) || 1;
+    const totalItensLojas = Object.values(statsByLoja).reduce((acc, curr) => acc + curr.itens, 0) || 1;
+    const totalQtdLojas = Object.values(statsByLoja).reduce((acc, curr) => acc + curr.qtd, 0) || 1;
 
     if (charts.loja) charts.loja.destroy();
     charts.loja = new Chart(document.getElementById('lojaChart').getContext('2d'), {
@@ -762,23 +765,41 @@ function renderCharts(rows) {
                     callbacks: {
                         label: (ctx) => {
                             const val = Number(ctx.raw) || 0;
-                            const pct = ((val / totalCustoLojas) * 100).toFixed(1).replace('.', ',');
-                            return `${BRL(val)} (${pct}%)`;
+                            const loja = lojasSorted[ctx.dataIndex]?.[1];
+                            const pctCusto = ((val / totalCustoLojas) * 100).toFixed(1).replace('.', ',');
+                            const lines = [`Investimento: ${BRL(val)} (${pctCusto}%)`];
+                            if (loja) {
+                                const pctItens = ((loja.itens / totalItensLojas) * 100).toFixed(1).replace('.', ',');
+                                lines.push(`Quantidade de Itens: ${NUM(loja.itens)} (${pctItens}%)`);
+                                if (loja.qtd !== loja.itens) {
+                                    const pctQtd = ((loja.qtd / totalQtdLojas) * 100).toFixed(1).replace('.', ',');
+                                    lines.push(`Total de Peças: ${NUM(loja.qtd)} (${pctQtd}%)`);
+                                }
+                            }
+                            return lines;
                         }
                     }
                 },
                 datalabels: {
                     anchor: 'end',
                     align: 'right',
+                    textAlign: 'left',
                     color: '#444',
                     font: { weight: 'bold', size: 10 },
-                    formatter: (v) => {
+                    formatter: (v, ctx) => {
                         const pct = ((v / totalCustoLojas) * 100).toFixed(1).replace('.', ',');
-                        return `${BRL(v)} (${pct}%)`;
+                        const loja = lojasSorted[ctx.dataIndex]?.[1];
+                        if (!loja) return `${BRL(v)} (${pct}%)`;
+
+                        const itemLabel = loja.qtd !== loja.itens
+                            ? `${NUM(loja.itens)} ${loja.itens === 1 ? 'item' : 'itens'} (${NUM(loja.qtd)} ${loja.qtd === 1 ? 'peça' : 'peças'})`
+                            : `${NUM(loja.itens)} ${loja.itens === 1 ? 'item' : 'itens'}`;
+
+                        return [`${BRL(v)} (${pct}%)`, itemLabel];
                     }
                 }
             },
-            layout: { padding: { right: 160 } }
+            layout: { padding: { right: 180 } }
         }
     });
 
