@@ -484,6 +484,7 @@ document.getElementById('exportExcel').addEventListener('click', () => {
     
     const sortedData = sortRows([...filtered]);
     const dataToExport = sortedData.map(r => ({
+        'Empresa': r.Loja,
         'Cód. Item': r.CodItem,
         'Descrição': r.Descricao,
         'Quantidade': r.Quantidade,
@@ -493,8 +494,7 @@ document.getElementById('exportExcel').addEventListener('click', () => {
         'Últ. Venda': r.UltimaVenda,
         'Últ. Compra': r.UltimaCompra,
         'Dias de Estoque': getAgingLabel(r),
-        'Grupo/Classe': r.Grupo,
-        'Empresa': r.Loja
+        'Grupo/Classe': r.Grupo
     }));
 
     const ws = XLSX.utils.json_to_sheet(dataToExport);
@@ -602,6 +602,7 @@ function renderTable(rows) {
     for (const r of rows) {
         const tr = document.createElement('tr');
         tr.innerHTML = `
+    <td>${r.Loja || '—'}</td>
     <td>${r.CodItem || '—'}</td>
     <td>${r.Descricao || '—'}</td>
     <td>${NUM(r.Quantidade)}</td>
@@ -611,7 +612,6 @@ function renderTable(rows) {
     <td>${r.UltimaVenda || '—'}</td>
     <td>${r.UltimaCompra || '—'}</td>
     <td>${r.Grupo || '—'}</td>
-    <td>${r.Loja || '—'}</td>
 `;
         tb.appendChild(tr);
     }
