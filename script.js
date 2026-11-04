@@ -554,7 +554,22 @@ function applyFilters() {
 /* ===== KPIs (cálculo) ===== */
 function calcKPIs(rows) {
     const totalItens = rows.reduce((s, r) => s + (+r.Quantidade || 0), 0);
-    const totalVariedade = rows.length; 
+
+    // Contagem de itens únicos baseada no código do item (ou descrição caso não haja código)
+    const codigosUnicos = new Set();
+    let semCodigo = 0;
+    rows.forEach(r => {
+        const cod = (r.CodItem !== undefined && r.CodItem !== null) ? String(r.CodItem).trim() : '';
+        if (cod && cod !== '—') {
+            codigosUnicos.add(cod);
+        } else if (r.Descricao && String(r.Descricao).trim() && String(r.Descricao).trim() !== '—') {
+            codigosUnicos.add('DESC:' + String(r.Descricao).trim());
+        } else {
+            semCodigo++;
+        }
+    });
+    const totalVariedade = codigosUnicos.size + semCodigo;
+
     const valorCustoTotal = rows.reduce((s, r) => s + ((+r.Quantidade || 0) * (+r.PrecoCusto || 0)), 0);
     const valorVendaTotal = rows.reduce((s, r) => s + ((+r.Quantidade || 0) * (+r.PrecoVenda || 0)), 0);
 
@@ -682,10 +697,12 @@ function renderCharts(rows) {
         statsByGroup[g].custo += ((+r.Quantidade || 0) * (+r.PrecoCusto || 0));
 
         const l = r.Loja || 'Não informada';
-        if (!statsByLoja[l]) statsByLoja[l] = { qtd: 0, custo: 0, itens: 0 };
+        if (!statsByLoja[l]) statsByLoja[l] = { qtd: 0, custo: 0, itens: 0, _codigos: new Set() };
         statsByLoja[l].qtd += (+r.Quantidade || 0);
         statsByLoja[l].custo += ((+r.Quantidade || 0) * (+r.PrecoCusto || 0));
-        statsByLoja[l].itens += 1;
+        const itemCod = (r.CodItem && r.CodItem !== '—') ? String(r.CodItem).trim() : (r.Descricao || `${r.Quantidade}_${r.PrecoCusto}`);
+        statsByLoja[l]._codigos.add(itemCod);
+        statsByLoja[l].itens = statsByLoja[l]._codigos.size;
     });
 
     const groupsSorted = Object.entries(statsByGroup).sort((a, b) => b[1].qtd - a[1].qtd);
@@ -803,13 +820,32 @@ function renderCharts(rows) {
         }
     });
 
-    // 3. Top 10 Itens por Valor Total em Estoque
-    const itemValues = rows.map(r => ({
-        desc: r.Descricao,
-        cod: r.CodItem,
-        valor: (+r.Quantidade || 0) * (+r.PrecoCusto || 0),
-        qtd: +r.Quantidade || 0
-    })).sort((a, b) => b.valor - a.valor).slice(0, 10);
+    // 3. Top 10 Itens por Valor Total em Estoque (agrupado por código do item)
+    const itemMap = new Map();
+    rows.forEach(r => {
+        const cod = (r.CodItem && r.CodItem !== '—') ? String(r.CodItem).trim() : '';
+        const key = cod || String(r.Descricao || '—').trim();
+        const valor = (+r.Quantidade || 0) * (+r.PrecoCusto || 0);
+        const qtd = +r.Quantidade || 0;
+
+        if (!itemMap.has(key)) {
+            itemMap.set(key, {
+                desc: r.Descricao || '—',
+                cod: r.CodItem || '—',
+                valor: 0,
+                qtd: 0
+            });
+        }
+        const item = itemMap.get(key);
+        item.valor += valor;
+        item.qtd += qtd;
+        if (item.desc === '—' && r.Descricao) item.desc = r.Descricao;
+        if (item.cod === '—' && r.CodItem) item.cod = r.CodItem;
+    });
+
+    const itemValues = Array.from(itemMap.values())
+        .sort((a, b) => b.valor - a.valor)
+        .slice(0, 10);
 
     if (charts.valorItem) charts.valorItem.destroy();
     charts.valorItem = new Chart(document.getElementById('valorItemChart').getContext('2d'), {
