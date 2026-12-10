@@ -410,6 +410,7 @@ function parseRows(headers, data) {
         ultimaVenda: getIdx(['Última Venda', 'Data Última Venda'], 18), // S
         loja: getIdx(['Nome da Empresa', 'Empresa', 'Loja'], 11), // L
         ultimaCompra: getIdx(['Data da compra da peça', 'Última Compra'], 17), // R
+        locacao: getIdx(['Locação', 'Locacao'], 30), // AE
         grupo: getIdx(['Grupo'], 19), // T
         colunaK: 10 // K
 
@@ -430,6 +431,11 @@ function parseRows(headers, data) {
         };
 
 
+        const rawLocacao = get(idx.locacao);
+        const locacao = (rawLocacao !== null && rawLocacao !== undefined && String(rawLocacao).trim() !== '')
+            ? String(rawLocacao).trim()
+            : '—';
+
         return {
             CodItem: get(idx.codItem) ?? '—',
             Descricao: get(idx.descricao) ?? '—',
@@ -440,6 +446,7 @@ function parseRows(headers, data) {
             UltimaVenda: fmtDate(get(idx.ultimaVenda)),
             UltimaCompra: fmtDate(get(idx.ultimaCompra)),
             UltimaCompraDate: parseDateBR(get(idx.ultimaCompra)),
+            Locacao: locacao,
             Grupo: get(idx.grupo) ?? 'Outros',
             Loja: get(idx.loja) ?? 'Não informada',
             ValorK: toNumberBR(get(idx.colunaK)),
@@ -493,6 +500,7 @@ document.getElementById('exportExcel').addEventListener('click', () => {
         'Preço Venda': r.PrecoVenda,
         'Últ. Venda': r.UltimaVenda,
         'Últ. Compra': r.UltimaCompra,
+        'Locação': r.Locacao,
         'Dias de Estoque': getAgingLabel(r),
         'Grupo/Classe': r.Grupo
     }));
@@ -542,7 +550,7 @@ function applyFilters() {
         }
 
         const q = state.search;
-        const qOk = !q || [r.Descricao, r.CodItem, r.Grupo, r.Loja].some(vv => (vv || '').toString().toLowerCase().includes(q));
+        const qOk = !q || [r.Descricao, r.CodItem, r.Grupo, r.Loja, r.Locacao].some(vv => (vv || '').toString().toLowerCase().includes(q));
 
         return grupoOk && giroOk && codOk && descOk && lojaOk && agingOk && dotacaoOk && faixaPrecoOk && reservaOk && qOk;
     });
@@ -626,6 +634,7 @@ function renderTable(rows) {
     <td>${BRL(r.PrecoVenda)}</td>
     <td>${r.UltimaVenda || '—'}</td>
     <td>${r.UltimaCompra || '—'}</td>
+    <td>${r.Locacao || '—'}</td>
     <td>${r.Grupo || '—'}</td>
 `;
         tb.appendChild(tr);
